@@ -1,7 +1,9 @@
 const express = require("express");
+const axios = require("axios");
+require("dotenv").config();
+
 const app = express();
 const PORT = process.env.PORT || 3000;
-
 
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
@@ -13,7 +15,7 @@ app.get("/health", (req, res) => {
   });
 });
 
-app.post("/bfhl", (req, res) => {
+app.post("/bfhl", async (req, res) => {
   try {
     const body = req.body;
     let data = null;
@@ -40,15 +42,29 @@ app.post("/bfhl", (req, res) => {
       }
       data = result;
     } 
-    else if (body.lcm) {
-      if (!Array.isArray(body.lcm) || body.lcm.length === 0)
-        return res.status(400).json({ is_success: false });
+    else if (body.AI) {
+      const question = body.AI;
 
-      let result = body.lcm[0];
-      for (let i = 1; i < body.lcm.length; i++) {
-        result = lcm(result, body.lcm[i]);
-      }
-      data = result;
+      const response = await axios.post(
+        `https://generativelanguage.googleapis.com/v1/models/gemini-2.5-flash:generateContent?key=${process.env.GEMINI_API_KEY}`,
+        {
+          contents: [
+            {
+              role: "user",
+              parts: [{ text: question }],
+            },
+          ],
+        },
+        {
+          headers: {
+            "Content-Type": "application/json",
+          },
+        },
+      );
+
+      const aiText = response.data.candidates[0].content.parts[0].text;
+
+      data = aiText.split("\n")[0];
     } 
     else {
       return res.status(400).json({ is_success: false });
@@ -60,6 +76,7 @@ app.post("/bfhl", (req, res) => {
       data: data,
     });
   } catch (e) {
+    console.log("GEMINI ERROR =>", e.response?.data || e.message);
     res.status(500).json({ is_success: false });
   }
 });
